@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Отчёт на снятие выговоров</title>
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--tx:#1f2328;--mut:#6b7280;--line:#e4ded3;--acc:#b9822f;--ok:#2e8b57;--bad:#c0392b;--r:14px;--on:#fff;color-scheme:light}
+:root[data-theme=dark]{--bg:#15171a;--card:#1f2226;--tx:#eceef1;--mut:#9aa1ab;--line:#2f343a;--acc:#e0a94f;--ok:#4fc283;--bad:#f0705f;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 calc(88px + env(safe-area-inset-bottom))}
+.w{max-width:640px;margin:0 auto;padding:14px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+h1{font-size:21px;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer}
+.ic{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 11px;white-space:nowrap;font-size:14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:14px -14px 0;padding:0 14px 4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;border:2px solid var(--tb);background:var(--card);border-radius:999px;padding:7px 14px 7px 12px;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.tab::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--tg)}
+.tab.on{background:var(--tg);color:var(--tt);font-weight:700}
+.tab.on::before{background:var(--tt);opacity:.55}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+.seg button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 8px;font-weight:600}
+.seg button small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.seg button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 6px;display:flex;justify-content:space-between}
+.card h2 span{color:var(--mut);font-weight:400}
+.rule{font-size:13.5px;color:var(--mut);margin:4px 0}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:3px 0}
+.chk i{font-style:normal;width:18px;text-align:center;color:var(--bad)}
+.chk.ok i{color:var(--ok)}
+.t{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer;user-select:none}
+.t:first-of-type{border-top:0}
+.box{flex:0 0 24px;height:24px;border:2px solid var(--line);border-radius:7px;display:grid;place-items:center;font-size:15px;color:#fff}
+.t.on .box{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.t .n{flex:1;font-size:15px}
+.t .p{color:var(--acc);font-weight:700;font-size:13px;white-space:nowrap}
+.cd{font-size:12.5px;color:var(--mut);margin-top:4px}
+input,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:6px}
+textarea{min-height:84px;resize:vertical}
+label{font-size:13px;color:var(--mut)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.bar div{max-width:640px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.sum{flex:1;font-size:14px}.sum b{font-size:18px}
+.go{background:var(--acc);color:var(--on);border:0;border-radius:12px;padding:12px 16px;font-weight:700}
+.go:disabled{opacity:.45}
+#res{white-space:pre-wrap;font-size:14.5px;line-height:1.5}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:13px;padding:6px 0}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+  <div><h1>Отчёт на снятие выговоров</h1><div class="sub">Отметьте выполненные задания — баллы считаются сами</div></div>
+  <button class="ic" id="theme" aria-label="Тема">Тема</button>
+</header>
+<div class="tabs" id="tabs"></div>
+<div class="seg" id="seg"></div>
+<div class="card" id="status"></div>
+<div id="cats"></div>
+<div class="card"><h2>Итог <span>для лидера</span></h2><div id="res"></div></div>
+<button class="link" id="reset">Сбросить выбранную вкладку</button>
+</div>
+<div class="bar"><div><div class="sum" id="sum"></div><button class="go" id="copy">Скопировать итог</button></div></div>
+
+<script>
+var OPG=["Тамбовская","Курганская","Ореховская","Кавказская"];
+var COL=[
+ {c:"#7ccf2e",g:"#7ccf2e",on:"#14250a"},
+ {c:"#f08c00",g:"#f5a31a",on:"#2a1700"},
+ {c:"#b04fb8",g:"linear-gradient(135deg,#ff7b6b,#9b59d6)",on:"#fff"},
+ {c:"#2b86f0",g:"linear-gradient(135deg,#3fb6f0,#2755d8)",on:"#fff"}];
+var CATS=[
+ {n:"1 категория",t:[
+  ["Угон",1],["Граффити 5 шт",1],["Участие в фургоне",1],["Победа в фургоне",2],["Участие в BizWar",1],["Победа в BizWar",2],["Похищение",1],["Тренировки 5 шт",1],["Лекции 5 шт",1],["RP-ситуация",1],["Совместная RP-ситуация с другой фракцией",2],["Участие в ГРП/ГРМП",2],["Уникальная RP-ситуация, 15 скриншотов / фрапс 3 мин",2],["Организация похищения сотрудника Госс.организации",2]]},
+ {n:"2 категория",t:[
+  ["Собеседование",1],["Участие в ВЧ/ГС/ШЛ",1],["Участие в МП «Заброшенная тюрьма»",1],["Победа в МП «Заброшенная тюрьма»",2],["Мероприятие для МС с призовым фондом",2],["Видеоролик, IC история фракции, до 3 мин",2],["IC-интервью с рекламой фракции в СМИ",2],["Победа в ВЧ/ГС/ШЛ",2]]}
+];
+var TYPES={v:{name:"Устный выговор",need:5,wait:12},w:{name:"Письменный выговор",need:10,wait:24}};
+var S,cur=0,KEY="otchet-v3";
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ if(!S||!S.o)S={o:{},th:""};
+ OPG.forEach(function(o){if(!S.o[o])S.o[o]={type:"v",c:{}}})}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function pl(n){var a=n%100,b=n%10;return n+(a>10&&a<15?" баллов":b==1?" балл":b>1&&b<5?" балла":" баллов")}
+function calc(){
+ var st=S.o[OPG[cur]],ty=st.type,raw=[0,0],cnt=0;
+ CATS.forEach(function(c,ci){c.t.forEach(function(t,ti){if(st.c[ci+"-"+ti]){raw[ci]+=t[1];cnt++}})});
+ var tot,notes=[];
+ if(ty=="w"){tot=Math.min(raw[0],5)+Math.min(raw[1],5);
+  notes=[[raw[0]>0&&raw[1]>0,"Задания из двух категорий"],[tot>=10,"Набрано 10 баллов (не больше 5 из одной категории)"]];
+  var ex=(raw[0]>5?raw[0]-5:0)+(raw[1]>5?raw[1]-5:0);
+  if(ex)notes.push([false,"Лишние "+pl(ex)+" сверх лимита 5 в категории не засчитываются"])
+  var ok=notes[0][0]&&notes[1][0];
+ }else{tot=raw[0]+raw[1];
+  notes=[[tot>=5,"Набрано 5 баллов"],[cnt>=3,"Минимум 3 разных задания (выбрано: "+cnt+")"]];
+  var ok=tot>=5&&cnt>=3}
+ return{tot:tot,raw:raw,cnt:cnt,notes:notes,ok:ok,ty:ty,st:st}}
+function render(){
+ var st=S.o[OPG[cur]],r=calc(),T=TYPES[st.type],rs=document.documentElement.style;
+ rs.setProperty('--acc',COL[cur].c);rs.setProperty('--on',COL[cur].on);
+ $("tabs").innerHTML=OPG.map(function(o,i){var k=COL[i];return '<button class="tab'+(i==cur?' on':'')+'" data-i="'+i+'" style="--tb:'+k.c+';--tg:'+k.g+';--tt:'+k.on+'">'+o+'</button>'}).join("");
+ $("seg").innerHTML=["v","w"].map(function(k){return '<button data-k="'+k+'" class="'+(st.type==k?'on':'')+'">'+TYPES[k].name+'<small>'+TYPES[k].need+' баллов</small></button>'}).join("");
+ var rule=st.type=="w"?"Задания из двух категорий, не больше 5 баллов из одной категории.":"Минимум из 3 разных заданий. Одно и то же задание засчитывается только один раз.";
+ $("status").innerHTML='<h2>'+T.name+' <span>'+r.tot+' / '+T.need+'</span></h2><div class="rule">'+rule+'</div>'+
+  r.notes.map(function(n){return '<div class="chk'+(n[0]?' ok':'')+'"><i>'+(n[0]?'✓':'•')+'</i>'+n[1]+'</div>'}).join("")+
+  '<div class="cd">Снять можно через '+T.wait+' ч после выдачи.</div>';
+ $("cats").innerHTML=CATS.map(function(c,ci){
+  return '<div class="card"><h2>'+c.n+' <span>'+r.raw[ci]+' б.'+(st.type=="w"?' (зачтётся '+Math.min(r.raw[ci],5)+')':'')+'</span></h2>'+
+  c.t.map(function(t,ti){var on=st.c[ci+"-"+ti];return '<div class="t'+(on?' on':'')+'" data-id="'+ci+'-'+ti+'"><div class="box">'+(on?'✓':'')+'</div><div class="n">'+t[0]+'</div><div class="p">'+pl(t[1])+'</div></div>'}).join("")+'</div>'}).join("");
+ $("sum").innerHTML='<b>'+r.tot+'</b> / '+T.need+' · '+(r.ok?'<span style="color:var(--ok)">можно подавать</span>':'<span style="color:var(--mut)">не хватает условий</span>');
+ $("res").textContent=report().replace(/\*\*/g,"")}
+function report(){
+ var st=S.o[OPG[cur]],r=calc(),T=TYPES[st.type],L=["**ИТОГ ПО СНЯТИЮ ВЫГОВОРА**","Фракция: "+OPG[cur],"Тип: "+T.name,""];
+ CATS.forEach(function(c,ci){var a=[];c.t.forEach(function(t,ti){if(st.c[ci+"-"+ti])a.push("✅ "+t[0]+" ("+pl(t[1])+")")});
+  if(a.length){L.push("**"+c.n.toUpperCase()+":**");L=L.concat(a);L.push("")}});
+ if(!r.cnt){L.push("Задания не отмечены.","")}
+ L.push("**Итого: "+r.tot+" / "+T.need+" баллов**");
+ if(r.ok)L.push("✅ Условия выполнены, выговор можно снять (через "+T.wait+" ч после выдачи).");
+ else{L.push("❌ Условия не выполнены:");r.notes.forEach(function(n){if(!n[0])L.push("— "+n[1].replace(/^Набрано/,"нужно набрать"))})}
+ return L.join("\n")}
+document.addEventListener("click",function(e){
+ var el=e.target.closest("[data-i],[data-k],[data-id]");
+ if(el){var st=S.o[OPG[cur]];
+  if(el.dataset.i!=null)cur=+el.dataset.i;
+  else if(el.dataset.k)st.type=el.dataset.k;
+  else st.c[el.dataset.id]=!st.c[el.dataset.id];
+  save();render()}});
+$("reset").onclick=function(){if(!confirm("Сбросить вкладку «"+OPG[cur]+"»?"))return;S.o[OPG[cur]]={type:"v",c:{}};save();render()};
+$("copy").onclick=function(){var t=report(),b=this;
+ function done(){b.textContent="Скопировано ✓";setTimeout(function(){b.textContent="Скопировать итог"},1800)}
+ function fb(){var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(e){}a.remove();done()}
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,fb);else fb()};
+function setTheme(d){document.documentElement.dataset.theme=d;$("theme").textContent=d=="dark"?"☀️ Светлая":"🌙 Тёмная"}
+$("theme").onclick=function(){var d=document.documentElement.dataset.theme=="dark"?"light":"dark";setTheme(d);S.th=d;save()};
+load();
+setTheme(S.th||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+render();
+</script>
+</body>
+</html>
