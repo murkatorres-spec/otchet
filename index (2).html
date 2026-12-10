@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Отчёт на снятие выговора</title>
+<meta name="claude:search" content="Приложение для ОПГ: лидеры заполняют отчёт на снятие устного или письменного выговора по баллам с проверкой кулдаунов по МСК. Кураторы проверяют отчёты и копируют ответ для Discord. Есть счётчик снятых выговоров по ОПГ, цвета фракций, мобильная версия.">
+
+<style>
+:root{--bg:#faf5ee;--card:#fff;--tx:#2b2420;--mu:#7d7066;--bd:#eadfd2;--ok:#3c8a55;--bad:#c0392b;--ac:#e0b000;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1814;--card:#2a231d;--tx:#f1e8de;--mu:#a99a8b;--bd:#43382f}}
+*{box-sizing:border-box}body{margin:auto;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif;padding:12px;max-width:720px}
+h1{font-size:20px;margin:4px 0 8px}h3{margin:12px 0 6px;font-size:15px;color:var(--ac)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}
+.tabs button,.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:9px 12px;font:inherit;white-space:nowrap}
+.tabs button.on,.btn.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.op{border-bottom:4px solid var(--c)}.op.on{background:var(--c)!important;border-color:var(--c)!important;color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-left:5px solid var(--ac);border-radius:12px;padding:12px;margin-bottom:10px}
+.rule{font-size:13px;color:var(--mu);background:var(--card);border:1px dashed var(--ac);border-radius:10px;padding:7px 10px;margin-bottom:8px}
+input,textarea,select{width:100%;font:inherit;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+textarea{min-height:44px;margin-top:6px}input[type=checkbox]{width:22px;height:22px}
+.t{border-top:1px solid var(--bd);padding:8px 0}.t:first-of-type{border:0}.row{display:flex;align-items:center;gap:8px}.row label{flex:1}
+.pt{color:var(--mu);font-size:13px}.err{color:var(--bad);font-size:14px}.okk{color:var(--ok);font-weight:600}
+.sum{position:sticky;bottom:0;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:8px}
+.st{display:inline-block;border-radius:8px;padding:2px 8px;font-size:13px;background:var(--bd)}.st.accepted{background:var(--ok);color:#fff}.st.rejected{background:var(--bad);color:#fff}
+.q{width:64px}.g{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.g>*{flex:1}.big{font-size:22px;font-weight:700}
+</style></head><body>
+<h1>Отчёт на снятие выговора</h1>
+<div class="tabs" id="mode"></div>
+<div class="tabs" id="opgs"></div>
+<div class="rule">Устный: снять через 12 ч, письменный: через 24 ч с момента выдачи (время из Discord, МСК). Между любыми двумя снятиями КД 24 ч.</div>
+<div id="app"></div>
+<script>
+const API="https://script.google.com/macros/s/AKfycbyhfVTdWQ-WRsTjGBFRraNypt82uevpUAJDTeMVM2QHfPpi6JFcVs8suh4oyXSP8v6b/exec";
+const OPGS={"Курганская":"#d9a900","Тамбовская":"#3c9a5a","Кавказская":"#2f7fd0","Ореховская":"#b8559a"};
+const A=[["Угон",1],["Граффити (5)",1],["Участие в фургоне",1],["Победа в фургоне",2],["Участие в BizWar",1],["Победа в BizWar",2],["Похищение",1],["Тренировки (5)",1],["Лекции (5)",1],["RP-ситуация",1],["Совместная RP-ситуация с другой фракцией",2],["Участие в ГРП/ГРМП",2],["Уникальная RP-ситуация (15 скринов / фрапс 3 мин)",2],["Организовать похищение сотрудника госс. организации",2]];
+const B=[["Собеседование",1],["Участие в ВЧ/ГС/ШЛ",1],["Победа в ВЧ/ГС/ШЛ",2],["Участие в МП «Заброшенная тюрьма»",1],["Победа в МП «Заброшенная тюрьма»",2],["Мероприятие для МС с призовым фондом",2],["Видеоролик IC-история фракции (до 3 мин)",2],["IC-интервью с рекламой фракции в СМИ",2]];
+const CATS=[{n:"Активности и RP",t:A},{n:"Работа с составом",t:B}];
+const OK_HOST=/^https?:\/\/([a-z0-9-]+\.)*(yapx\.ru|imgur\.com|postimg\.cc|postimages\.org)\//i;
+const HR=36e5,MSK=3*HR,CDS={verbal:12*HR,written:24*HR},BETW=24*HR;
+let opg="Курганская",mode="leader",form={type:"verbal",nick:"",issued:"",prev:"",items:{}},msg="",busy=false,lastAcc=0,mine=[],stats={},per="7",code="",curRows=[],fs="new",fo="all",curMsg="";
+try{code=sessionStorage.getItem("cc")||""}catch(e){}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const p2=n=>String(n).padStart(2,"0");
+const fmt=t=>{const d=new Date(+t+MSK);return p2(d.getUTCDate())+"."+p2(d.getUTCMonth()+1)+"."+d.getUTCFullYear()+" "+p2(d.getUTCHours())+":"+p2(d.getUTCMinutes())+" МСК"};
+const toTs=s=>{const m=String(s).match(/(\d+)-(\d+)-(\d+)T(\d+):(\d+)/);return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])-MSK:NaN};
+const dur=ms=>{const m=Math.ceil(ms/6e4),h=Math.floor(m/60);return(h?h+" ч ":"")+(m%60)+" мин"};
+const need=()=>form.type==="verbal"?5:10;
+const TY=t=>t==="verbal"?"устный":"письменный";
+async function api(o){if(API.startsWith("PASTE"))return{err:"Не подключена база (нет ссылки Apps Script)"};
+ try{const r=await fetch(API,{method:"POST",body:JSON.stringify(o)});return await r.json()}catch(e){return{err:"Нет связи с базой"}}}
+function calc(){
+ const errs=[];let pts=0;const cat=[0,0];
+ CATS.forEach((c,ci)=>c.t.forEach((t,ti)=>{const it=form.items[ci+"_"+ti];if(!it||!it.q)return;
+  pts+=it.q*t[1];cat[ci]+=it.q*t[1];
+  const ls=(it.l||"").split(/\s+/).filter(Boolean);
+  if(!ls.length)errs.push("«"+t[0]+"»: нет ссылки на скриншот");
+  if(ls.some(l=>!OK_HOST.test(l)))errs.push("«"+t[0]+"»: ссылка не с yapx / imgur / posting");
+  if(form.type==="verbal"&&it.q>1)errs.push("«"+t[0]+"»: на устный задание считается один раз")}));
+ if(!/^[A-Za-zА-Яа-я0-9_]{3,40}$/.test(form.nick.trim()))errs.push("Введи Nick_Name (например Ivan_Petrov)");
+ const iss=toTs(form.issued),now=Date.now();
+ if(!iss)errs.push("Укажи, когда выдан выговор (МСК, как в Discord)");
+ else if(iss>now)errs.push("Время выдачи в будущем");
+ else if(now<iss+CDS[form.type])errs.push("Кулдаун: снять можно с "+fmt(iss+CDS[form.type])+" (ещё "+dur(iss+CDS[form.type]-now)+")");
+ const pv=toTs(form.prev)||0;if(pv>now)errs.push("Время прошлого снятия в будущем");
+ const la=Math.max(lastAcc,pv<=now?pv:0);
+ if(la&&now<la+BETW)errs.push("Между снятиями КД 24 ч: следующее с "+fmt(la+BETW)+" (ещё "+dur(la+BETW-now)+")");
+ if(pts<need())errs.push("Не хватает "+(need()-pts)+" б. (нужно "+need()+")");
+ if(form.type==="written"){if(cat[0]>5||cat[1]>5)errs.push("Не больше 5 баллов из одной категории");if(!(cat[0]&&cat[1]))errs.push("Нужны задания из двух категорий")}
+ return{pts,errs}}
+function renderTop(){
+ const m=$("#mode");m.innerHTML="";
+ [["leader","Отчёт"],["mine","Мои отчёты"],["stats","Счётчик"],["cur","Куратор"]].forEach(([k,n])=>{const b=document.createElement("button");b.textContent=n;b.className=mode===k?"on":"";b.onclick=()=>{mode=k;msg="";if(k==="stats")loadStats();if(k==="cur"&&code)loadAll();render()};m.appendChild(b)});
+ const o=$("#opgs");o.innerHTML="";Object.keys(OPGS).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.className="op"+(k===opg?" on":"");b.style.setProperty("--c",OPGS[k]);b.onclick=()=>{opg=k;render()};o.appendChild(b)});
+ document.documentElement.style.setProperty("--ac",OPGS[opg])}
+function leaderView(){
+ let h=`<div class="card"><input id="nick" placeholder="Nick_Name" value="${esc(form.nick)}"><div class="g"><button class="btn ${form.type==="verbal"?"p":""}" data-ty="verbal">Устный (5 б.)</button><button class="btn ${form.type==="written"?"p":""}" data-ty="written">Письменный (10 б.)</button></div>
+ <div class="pt" style="margin-top:8px">Когда выдан ${TY(form.type)} выговор (МСК, как написано в Discord):</div><input id="iss" type="datetime-local" value="${esc(form.issued)}">
+ <div class="pt" style="margin-top:8px">Когда сняли ПРЕДЫДУЩИЙ выговор (МСК), если снимали. Если с тех пор прошло больше 24 ч, ничего не блокируется:</div><input id="prv" type="datetime-local" value="${esc(form.prev)}">
+ <div class="pt" style="margin-top:6px">${form.type==="verbal"?"Каждое задание засчитывается один раз, задания должны быть разные.":"Две категории, не больше 5 баллов из одной."}</div></div>`;
+ CATS.forEach((c,ci)=>{h+=`<div class="card"><h3>${c.n}</h3>`;
+  c.t.forEach((t,ti)=>{const k=ci+"_"+ti,it=form.items[k]||{q:0,l:""};
+   h+=`<div class="t"><div class="row">${form.type==="verbal"?`<input type="checkbox" data-k="${k}" ${it.q?"checked":""}>`:`<input class="q" type="number" min="0" max="10" data-k="${k}" value="${it.q||0}">`}<label>${esc(t[0])} <span class="pt">+${t[1]}</span></label></div>${it.q?`<textarea data-l="${k}" placeholder="Ссылки на скриншоты (через пробел или с новой строки)">${esc(it.l)}</textarea>`:""}</div>`});
+  h+="</div>"});
+ return h+`<div class="sum" id="sum"></div>`}
+function sumHtml(){const r=calc();return `<b>${r.pts} / ${need()} б.</b> ${r.errs.length?"":'<span class="okk">Готово к отправке</span>'}${r.errs.map(e=>`<div class="err">• ${esc(e)}</div>`).join("")}<div class="g"><button class="btn p" id="send" ${r.errs.length||busy?"disabled":""}>${busy?"Отправляю…":"Отправить кураторам"}</button><button class="btn" id="clr">Очистить форму</button></div><div class="okk">${esc(msg)}</div>`}
+function stLine(r){return `<span class="st ${r.status}">${r.status==="accepted"?"Принят":r.status==="rejected"?"Отклонён":"На проверке"}</span>`}
+function mineView(){
+ let h=`<div class="card"><input id="nick" placeholder="Nick_Name" value="${esc(form.nick)}"><div class="pt">Покажу твои отчёты и когда можно снимать следующий выговор.</div></div>`;
+ if(lastAcc){const left=lastAcc+BETW-Date.now();h+=`<div class="card">${left>0?`Следующее снятие: с <b>${fmt(lastAcc+BETW)}</b> (ещё ${dur(left)})`:'<span class="okk">КД между снятиями прошёл, можно снимать</span>'}</div>`}
+ return h+(mine.length?mine.slice().sort((a,b)=>b.ts-a.ts).map(r=>`<div class="card"><b>${TY(r.type)}</b> выговор, выдан ${fmt(r.issued)} · ${r.points} б. ${stLine(r)}<div class="pt">${esc(r.opg)} · отправлен ${fmt(r.ts)}${r.decidedAt?" · решение "+fmt(r.decidedAt):""}</div>${r.note?`<div>${esc(r.note)}</div>`:""}</div>`).join(""):'<div class="card pt">Введи ник, отчётов пока нет.</div>')}
+function statsView(){
+ const s=(stats[opg]||{av:0,aw:0,p:0,r:0});
+ return `<div class="card"><select id="per">${[["1","24 часа"],["7","7 дней"],["30","30 дней"],["0","всё время"]].map(([v,n])=>`<option value="${v}" ${per===v?"selected":""}>${n}</option>`).join("")}</select>
+ <div class="big" style="margin-top:8px">Снято выговоров: ${s.av+s.aw}</div><div>устных: <b>${s.av}</b> · письменных: <b>${s.aw}</b></div><div class="pt">на проверке: ${s.p} · отклонено: ${s.r}</div></div>
+ <div class="card pt">${Object.keys(OPGS).map(k=>{const x=stats[k]||{av:0,aw:0};return `<div><span style="color:${OPGS[k]}">●</span> ${k}: ${x.av+x.aw} (уст. ${x.av}, письм. ${x.aw})</div>`}).join("")}</div>`}
+function cdFlags(r){const out=[];const ok1=+r.ts>=+r.issued+CDS[r.type];out.push(ok1?"✅ КД выговора соблюдён":"⚠️ отправлен раньше КД выговора");
+ let prev=0;curRows.forEach(x=>{if(x.status==="accepted"&&x.nick.toLowerCase()===r.nick.toLowerCase()&&+x.decidedAt<+r.ts&&+x.decidedAt>prev)prev=+x.decidedAt});
+ out.push(!prev||+r.ts>=prev+BETW?"✅ КД между снятиями":"⚠️ меньше 24 ч с прошлого снятия");return out.join(" · ")}
+function curView(){
+ if(!code)return `<div class="card"><input id="cc" type="password" placeholder="Код куратора"><div class="g"><button class="btn p" id="ccb">Войти</button></div><div class="err">${esc(curMsg)}</div></div>`;
+ let h=`<div class="g"><select id="fs">${[["new","Ожидают"],["accepted","Принятые"],["all","Все"]].map(([v,n])=>`<option value="${v}" ${fs===v?"selected":""}>${n}</option>`).join("")}</select><select id="fo"><option value="all">Все ОПГ</option>${Object.keys(OPGS).map(o=>`<option ${fo===o?"selected":""}>${o}</option>`).join("")}</select><button class="btn" id="out">Выйти</button></div><div class="err">${esc(curMsg)}</div>`;
+ const l=curRows.filter(r=>(fo==="all"||r.opg===fo)&&(fs==="all"||(fs==="new"?r.status==="new":r.status==="accepted"))).sort((a,b)=>b.ts-a.ts);
+ return h+(l.length?l.map(r=>`<div class="card" style="border-left-color:${OPGS[r.opg]||"#999"}"><b>${esc(r.nick)}</b> · ${esc(r.opg)} · <b>${TY(r.type)}</b> выговор, выдан ${fmt(r.issued)} · ${r.points} б. ${stLine(r)}<div class="pt">отправлен ${fmt(r.ts)}${r.decidedAt?" · решение "+fmt(r.decidedAt):""} ${esc(r.note)}</div><div class="pt">${cdFlags(r)}</div>${(r.items||[]).map(i=>`<div class="t">${esc(i.n)} ×${i.q}<br>${String(i.l||"").split(/\s+/).filter(x=>/^https?:\/\//i.test(x)).map(x=>`<a href="${esc(x)}" target="_blank" rel="noopener">${esc(x.slice(0,50))}</a>`).join("<br>")}</div>`).join("")}${r.status==="new"?`<textarea data-n="${r.id}" placeholder="Комментарий"></textarea><div class="g"><button class="btn p" data-d="accepted" data-id="${r.id}">Принять</button><button class="btn" data-d="rejected" data-id="${r.id}">Отклонить</button></div>`:`<div class="g"><button class="btn p" data-cp="${r.id}">Скопировать ответ для Discord</button></div>`}</div>`).join(""):'<div class="card pt">Пусто.</div>')}
+function replyText(r){const h=`${r.nick} · ${r.opg} · ${TY(r.type)} выговор (выдан ${fmt(r.issued)})`;
+ if(r.status==="accepted")return `✅ **Выговор снят**\n${h}\n**Снят:** ${fmt(r.decidedAt)}\n**Баллы:** ${r.points}/${r.type==="verbal"?5:10}\n**Следующее снятие:** с ${fmt(+r.decidedAt+BETW)}${r.note?"\n**Комментарий:** "+r.note:""}`;
+ return `❌ **В снятии выговора отказано**\n${h}${r.note?"\n**Причина:** "+r.note:""}`}
+async function copyReply(id,btn){const r=curRows.find(x=>x.id===id);if(!r)return;const t=replyText(r);
+ try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(_){}a.remove()}
+ const o=btn.textContent;btn.textContent="Скопировано ✓";setTimeout(()=>btn.textContent=o,1500)}
+function render(){renderTop();$("#app").innerHTML=mode==="leader"?leaderView():mode==="mine"?mineView():mode==="stats"?statsView():curView();if(mode==="leader")$("#sum").innerHTML=sumHtml();bind()}
+function clr(){if(Object.values(form.items).some(i=>i.q)&&!confirm("Очистить все задания и время?"))return;form.items={};form.issued="";form.prev="";msg="";render()}
+function upd(){const s=$("#sum");if(s){s.innerHTML=sumHtml();const b=$("#send");if(b)b.onclick=send;const c=$("#clr");if(c)c.onclick=clr}}
+function bind(){const a=$("#app");
+ a.querySelectorAll("[data-ty]").forEach(b=>b.onclick=()=>{form.type=b.dataset.ty;if(form.type==="verbal")Object.values(form.items).forEach(i=>{if(i.q>1)i.q=1});render()});
+ const n=$("#nick");if(n){n.oninput=()=>{form.nick=n.value;upd()};n.onchange=loadMine}
+ const is=$("#iss");if(is)is.oninput=()=>{form.issued=is.value;upd()};
+ const pv=$("#prv");if(pv)pv.oninput=()=>{form.prev=pv.value;upd()};
+ a.querySelectorAll("[data-k]").forEach(e=>e.onchange=()=>{const k=e.dataset.k,it=form.items[k]||(form.items[k]={q:0,l:""});it.q=e.type==="checkbox"?(e.checked?1:0):Math.max(0,+e.value||0);render()});
+ a.querySelectorAll("[data-l]").forEach(e=>e.oninput=()=>{form.items[e.dataset.l].l=e.value;upd()});
+ const s=$("#send");if(s)s.onclick=send;const cl=$("#clr");if(cl)cl.onclick=clr;
+ const pr=$("#per");if(pr)pr.onchange=()=>{per=pr.value;loadStats()};
+ const cb=$("#ccb");if(cb)cb.onclick=async()=>{code=$("#cc").value;await loadAll()};
+ const o=$("#out");if(o)o.onclick=()=>{code="";try{sessionStorage.removeItem("cc")}catch(e){}curRows=[];render()};
+ const fs_=$("#fs");if(fs_)fs_.onchange=()=>{fs=fs_.value;render()};const fo_=$("#fo");if(fo_)fo_.onchange=()=>{fo=fo_.value;render()};
+ a.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>decide(b.dataset.id,b.dataset.d));
+ a.querySelectorAll("[data-cp]").forEach(b=>b.onclick=()=>copyReply(b.dataset.cp,b))}
+async function loadMine(){if(!form.nick.trim())return;const r=await api({a:"mine",nick:form.nick.trim()});if(r.ok){mine=r.rows;lastAcc=+r.lastAcc||0;render()}}
+async function loadStats(){const since=per==="0"?0:Date.now()-(+per)*24*HR;const r=await api({a:"stats",since});if(r.ok){stats=r.st;if(mode==="stats")render()}}
+async function loadAll(){const r=await api({a:"all",code});if(r.ok){curRows=r.rows;curMsg="";try{sessionStorage.setItem("cc",code)}catch(e){}}else{curMsg=r.err;code=""}render()}
+async function send(){const r=calc();if(r.errs.length||busy)return;busy=true;upd();
+ const items=[];CATS.forEach((c,ci)=>c.t.forEach((t,ti)=>{const it=form.items[ci+"_"+ti];if(it&&it.q)items.push({n:t[0],q:it.q,c:ci,p:t[1],l:it.l.trim()})}));
+ const x=await api({a:"submit",opg,nick:form.nick.trim(),type:form.type,issued:toTs(form.issued),prev:toTs(form.prev)||0,items});busy=false;
+ if(x.ok){form.items={};form.issued="";form.prev="";msg="Отправлено кураторам. Статус смотри во вкладке «Мои отчёты».";loadMine()}else msg="";
+ render();if(!x.ok)alert("Не отправлено: "+x.err)}
+async function decide(id,status){const n=document.querySelector(`[data-n="${id}"]`);const x=await api({a:"decide",code,id,status,note:n?n.value.trim():"",by:"куратор"});if(x.ok)loadAll();else{curMsg=x.err;render()}}
+render();loadStats();
+</script></body></html>
