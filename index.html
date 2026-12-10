@@ -46,7 +46,7 @@ const CATS=[{n:"Активности и RP",t:A},{n:"Работа с соста�
 const OK_HOST=/^https?:\/\/([a-z0-9-]+\.)*(yapx\.ru|imgur\.com|postimg\.cc|postimages\.org)\//i;
 const HR=36e5,MSK=3*HR,CDS={verbal:12*HR,written:24*HR},BETW=24*HR;
 let opg="Курганская",mode="leader",form={type:"verbal",nick:"",issued:"",prev:"",items:{}},msg="",busy=false,lastAcc=0,mine=[],stats={},per="7",code="",curRows=[],fs="new",fo="all",curMsg="";
-try{code=sessionStorage.getItem("cc")||""}catch(e){}
+try{sessionStorage.removeItem("cc");localStorage.removeItem("cc")}catch(e){}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const p2=n=>String(n).padStart(2,"0");
@@ -106,7 +106,7 @@ function cdFlags(r){const out=[];const ok1=+r.ts>=+r.issued+CDS[r.type];out.push
  let prev=0;curRows.forEach(x=>{if(x.status==="accepted"&&x.nick.toLowerCase()===r.nick.toLowerCase()&&+x.decidedAt<+r.ts&&+x.decidedAt>prev)prev=+x.decidedAt});
  out.push(!prev||+r.ts>=prev+BETW?"✅ КД между снятиями":"⚠️ меньше 24 ч с прошлого снятия");return out.join(" · ")}
 function curView(){
- if(!code)return `<div class="card"><input id="cc" type="password" placeholder="Код куратора"><div class="g"><button class="btn p" id="ccb">Войти</button></div><div class="err">${esc(curMsg)}</div></div>`;
+ if(!code)return `<div class="card"><input id="cc" type="text" name="k-${Date.now()}" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="-webkit-text-security:disc;text-security:disc" placeholder="Код куратора"><div class="g"><button class="btn p" id="ccb">Войти</button></div><div class="err">${esc(curMsg)}</div></div>`;
  let h=`<div class="g"><select id="fs">${[["new","Ожидают"],["accepted","Принятые"],["all","Все"]].map(([v,n])=>`<option value="${v}" ${fs===v?"selected":""}>${n}</option>`).join("")}</select><select id="fo"><option value="all">Все ОПГ</option>${Object.keys(OPGS).map(o=>`<option ${fo===o?"selected":""}>${o}</option>`).join("")}</select><button class="btn" id="out">Выйти</button></div><div class="err">${esc(curMsg)}</div>`;
  const l=curRows.filter(r=>(fo==="all"||r.opg===fo)&&(fs==="all"||(fs==="new"?r.status==="new":r.status==="accepted"))).sort((a,b)=>b.ts-a.ts);
  return h+(l.length?l.map(r=>`<div class="card" style="--ac:${OPGS[r.opg]||"#999"}"><b>${esc(r.nick)}</b> · ${esc(r.opg)} · <b>${TY(r.type)}</b> выговор, выдан ${fmt(r.issued)} · ${r.points} б. ${stLine(r)}<div class="pt">отправлен ${fmt(r.ts)}${r.decidedAt?" · решение "+fmt(r.decidedAt):""} ${esc(r.note)}</div><div class="pt">${cdFlags(r)}</div>${(r.items||[]).map(i=>`<div class="t">${esc(i.n)} ×${i.q}<br>${String(i.l||"").split(/\s+/).filter(x=>/^https?:\/\//i.test(x)).map(x=>`<a href="${esc(x)}" target="_blank" rel="noopener">${esc(x.slice(0,50))}</a>`).join("<br>")}</div>`).join("")}${r.status==="new"?`<textarea data-n="${r.id}" placeholder="Комментарий"></textarea><div class="g"><button class="btn p" data-d="accepted" data-id="${r.id}">Принять</button><button class="btn" data-d="rejected" data-id="${r.id}">Отклонить</button></div>`:`<div class="g"><button class="btn p" data-cp="${r.id}">Скопировать ответ для Discord</button></div>`}</div>`).join(""):'<div class="card pt">Пусто.</div>')}
@@ -135,7 +135,7 @@ function bind(){const a=$("#app");
  a.querySelectorAll("[data-cp]").forEach(b=>b.onclick=()=>copyReply(b.dataset.cp,b))}
 async function loadMine(){if(!form.nick.trim())return;const r=await api({a:"mine",nick:form.nick.trim()});if(r.ok){mine=r.rows;lastAcc=+r.lastAcc||0;render()}}
 async function loadStats(){const since=per==="0"?0:Date.now()-(+per)*24*HR;const r=await api({a:"stats",since});if(r.ok){stats=r.st;if(mode==="stats")render()}}
-async function loadAll(){const r=await api({a:"all",code});if(r.ok){curRows=r.rows;curMsg="";try{sessionStorage.setItem("cc",code)}catch(e){}}else{curMsg=r.err;code=""}render()}
+async function loadAll(){const r=await api({a:"all",code});if(r.ok){curRows=r.rows;curMsg="";}else{curMsg=r.err;code=""}render()}
 async function send(){const r=calc();if(r.errs.length||busy)return;busy=true;upd();
  const items=[];CATS.forEach((c,ci)=>c.t.forEach((t,ti)=>{const it=form.items[ci+"_"+ti];if(it&&it.q)items.push({n:t[0],q:it.q,c:ci,p:t[1],l:it.l.trim()})}));
  const x=await api({a:"submit",opg,nick:form.nick.trim(),type:form.type,issued:toTs(form.issued),prev:toTs(form.prev)||0,items});busy=false;
