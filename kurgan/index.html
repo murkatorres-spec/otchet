@@ -69,14 +69,14 @@ function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 function cnt(i,j){return S.c[i+"_"+j]||0}
 function catPts(i){var s=0;CATS[i].t.forEach(function(t,j){s+=cnt(i,j)*t[1]});return s}
 function calc(){var raw=[catPts(0),catPts(1)],used=raw.slice(),need=S.type,ok;
-if(S.type==10){used=raw.map(function(x){return Math.min(x,5)});ok=used[0]>=5&&used[1]>=5}else ok=raw[0]+raw[1]>=5;
+if(S.type==10){ok=raw[0]>=5&&raw[1]>=5}else ok=raw[0]+raw[1]>=5;
 return{raw:raw,used:used,tot:used[0]+used[1],need:need,ok:ok}}
 function draw(){document.getElementById("b5").className=S.type==5?"on":"";document.getElementById("b10").className=S.type==10?"on":"";
-document.getElementById("rule").textContent=S.type==10?"Письменный: задания из обеих категорий, не больше 5 баллов из одной категории. Снять можно через 24 часа.":"Устный: без ограничений по категориям. Снять можно через 12 часов.";
+document.getElementById("rule").textContent=S.type==10?"Письменный: не меньше 5 баллов из каждой категории (больше можно). Снять можно через 24 часа.":"Устный: без ограничений по категориям. Снять можно через 12 часов.";
 var h="";CATS.forEach(function(c,i){h+='<div class="card"><h2><span>'+c.n+'</span><span>'+catPts(i)+' б.</span></h2>';
 c.t.forEach(function(t,j){h+='<div class="t'+(cnt(i,j)?' act':'')+'"><div class="n">'+t[0]+'</div><div class="p">'+t[1]+' б.</div><div class="st"><button data-i="'+i+'" data-j="'+j+'" data-d="-1">−</button><b>'+cnt(i,j)+'</b><button data-i="'+i+'" data-j="'+j+'" data-d="1">+</button></div></div>'});h+='</div>'});
 document.getElementById("cats").innerHTML=h;upd()}
-function upd(){var x=calc(),capNote=S.type==10&&(x.raw[0]>5||x.raw[1]>5)?'<div class="note">Сверх 5 баллов в категории не засчитывается</div>':"";
+function upd(){var x=calc(),capNote=S.type==10&&!x.ok?'<div class="note">Нужно не меньше 5 баллов из каждой категории</div>':"";
 document.getElementById("res").innerHTML='<div class="bar"><i style="width:'+Math.min(100,x.tot/x.need*100)+'%"></i></div><div><span>Активности и RP</span><b>'+x.used[0]+'</b></div><div><span>Работа с составом</span><b>'+x.used[1]+'</b></div><div><span>Итого</span><span class="big">'+x.tot+' / '+x.need+'</span></div><div class="'+(x.ok&&x.tot>=x.need?"ok":"bad")+'"><b>'+(x.ok&&x.tot>=x.need?"✅ Выговор можно снимать":"⛔ Пока не хватает")+'</b></div>'+capNote}
 function rep(){var x=calc(),L=["Отчёт на снятие выговора · "+OPG+" ОПГ","Nick_Name: "+(S.nick||"—"),"Дата: "+new Date().toLocaleDateString("ru-RU"),"Тип выговора: "+(S.type==10?"Письменный (10 баллов)":"Устный (5 баллов)"),"","Задания:"];
 CATS.forEach(function(c,i){c.t.forEach(function(t,j){var n=cnt(i,j);if(n)L.push("✅ "+t[0]+(n>1?" ×"+n:"")+" — "+n*t[1]+" б.")})});
