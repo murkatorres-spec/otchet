@@ -43,7 +43,7 @@ const OPGS={"Курганская":"#ffd400","Тамбовская":"#2cff7a","�
 const A=[["Угон",1],["Граффити (5)",1],["Участие в фургоне",1],["Победа в фургоне",2],["Участие в BizWar",1],["Победа в BizWar",2],["Похищение",1],["Тренировки (5)",1],["Лекции (5)",1],["RP-ситуация",1],["Совместная RP-ситуация с другой фракцией",2],["Участие в ГРП/ГРМП",2],["Уникальная RP-ситуация (15 скринов / фрапс 3 мин)",2],["Организовать похищение сотрудника госс. организации",2]];
 const B=[["Собеседование",1],["Участие в ВЧ/ГС/ШЛ",1],["Победа в ВЧ/ГС/ШЛ",2],["Участие в МП «Заброшенная тюрьма»",1],["Победа в МП «Заброшенная тюрьма»",2],["Мероприятие для МС с призовым фондом",2],["Видеоролик IC-история фракции (до 3 мин)",2],["IC-интервью с рекламой фракции в СМИ",2]];
 const CATS=[{n:"Активности и RP",t:A},{n:"Работа с составом",t:B}];
-const OK_HOST=/^https?:\/\/([a-z0-9-]+\.)*(yapx\.ru|imgur\.com|postimg\.cc|postimages\.org)\//i;
+const OK_HOST=/^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+(\S*)$/i;
 const HR=36e5,MSK=3*HR,CDS={verbal:12*HR,written:24*HR},BETW=24*HR;
 let opg="Курганская",mode="leader",form={type:"verbal",nick:"",issued:"",prev:"",items:{}},msg="",busy=false,lastAcc=0,mine=[],stats={},per="7",code="",curRows=[],fs="new",fo="all",curMsg="";
 try{sessionStorage.removeItem("cc");localStorage.removeItem("cc")}catch(e){}
@@ -63,7 +63,7 @@ function calc(){
   pts+=it.q*t[1];cat[ci]+=it.q*t[1];
   const ls=(it.l||"").split(/\s+/).filter(Boolean);
   if(!ls.length)errs.push("«"+t[0]+"»: нет ссылки на скриншот");
-  if(ls.some(l=>!OK_HOST.test(l)))errs.push("«"+t[0]+"»: ссылка не с yapx / imgur / posting");
+  if(ls.some(l=>!OK_HOST.test(l)))errs.push("«"+t[0]+"»: ссылка неверная (должна начинаться с http:// или https://)");
   if(form.type==="verbal"&&it.q>1)errs.push("«"+t[0]+"»: на устный задание считается один раз")}));
  if(!/^[A-Za-zА-Яа-я0-9_]{3,40}$/.test(form.nick.trim()))errs.push("Введи Nick_Name (например Ivan_Petrov)");
  const iss=toTs(form.issued),now=Date.now();
