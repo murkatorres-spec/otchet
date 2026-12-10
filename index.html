@@ -74,7 +74,7 @@ function calc(){
  const la=Math.max(lastAcc,pv<=now?pv:0);
  if(la&&now<la+BETW)errs.push("Между снятиями КД 24 ч: следующее с "+fmt(la+BETW)+" (ещё "+dur(la+BETW-now)+")");
  if(pts<need())errs.push("Не хватает "+(need()-pts)+" б. (нужно "+need()+")");
- if(form.type==="written"){if(cat[0]>5||cat[1]>5)errs.push("Не больше 5 баллов из одной категории");if(!(cat[0]&&cat[1]))errs.push("Нужны задания из двух категорий")}
+ if(form.type==="written"){if(cat[0]<5||cat[1]<5)errs.push("Нужно не меньше 5 баллов из каждой категории (сейчас: Активности и RP — "+cat[0]+", Работа с составом — "+cat[1]+")")}
  return{pts,errs}}
 function renderTop(){
  const m=$("#mode");m.innerHTML="";
@@ -85,7 +85,7 @@ function leaderView(){
  let h=`<div class="card"><input id="nick" placeholder="Nick_Name" value="${esc(form.nick)}"><div class="g"><button class="btn ${form.type==="verbal"?"p":""}" data-ty="verbal">Устный (5 б.)</button><button class="btn ${form.type==="written"?"p":""}" data-ty="written">Письменный (10 б.)</button></div>
  <div class="pt" style="margin-top:8px">Когда выдан ${TY(form.type)} выговор (МСК, как написано в Discord):</div><input id="iss" type="datetime-local" value="${esc(form.issued)}">
  <div class="pt" style="margin-top:8px">Когда сняли ПРЕДЫДУЩИЙ выговор (МСК), если снимали. Если с тех пор прошло больше 24 ч, ничего не блокируется:</div><input id="prv" type="datetime-local" value="${esc(form.prev)}">
- <div class="pt" style="margin-top:6px">${form.type==="verbal"?"Каждое задание засчитывается один раз, задания должны быть разные.":"Две категории, не больше 5 баллов из одной."}</div></div>`;
+ <div class="pt" style="margin-top:6px">${form.type==="verbal"?"Каждое задание засчитывается один раз, задания должны быть разные.":"Не меньше 5 баллов из каждой категории (больше можно)."}</div></div>`;
  CATS.forEach((c,ci)=>{h+=`<div class="card"><h3>${c.n}</h3>`;
   c.t.forEach((t,ti)=>{const k=ci+"_"+ti,it=form.items[k]||{q:0,l:""};
    h+=`<div class="t"><div class="row">${form.type==="verbal"?`<input type="checkbox" data-k="${k}" ${it.q?"checked":""}>`:`<input class="q" type="number" min="0" max="10" data-k="${k}" value="${it.q||0}">`}<label>${esc(t[0])} <span class="pp">+${t[1]}</span></label></div>${it.q?`<textarea data-l="${k}" placeholder="Ссылки на скриншоты (через пробел или с новой строки)">${esc(it.l)}</textarea>`:""}</div>`});
