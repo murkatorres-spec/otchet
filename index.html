@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#080a12"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Выговоры">
 <title>Отчёт на снятие выговора</title>
 <meta name="claude:search" content="Приложение для ОПГ: лидеры заполняют отчёт на снятие устного или письменного выговора по баллам с проверкой кулдаунов по МСК. Кураторы проверяют отчёты и копируют ответ для Discord. Есть счётчик снятых выговоров по ОПГ, цвета фракций, мобильная версия.">
 
@@ -141,5 +142,6 @@ async function send(){const r=calc();if(r.errs.length||busy)return;busy=true;upd
  if(x.ok){form.items={};form.issued="";form.prev="";msg="Отправлено кураторам. Статус смотри во вкладке «Мои отчёты».";loadMine()}else msg="";
  render();if(!x.ok)alert("Не отправлено: "+x.err)}
 async function decide(id,status){const n=document.querySelector(`[data-n="${id}"]`);const x=await api({a:"decide",code,id,status,note:n?n.value.trim():"",by:"куратор"});if(x.ok)loadAll();else{curMsg=x.err;render()}}
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 render();loadStats();
 </script></body></html>
